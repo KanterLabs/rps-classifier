@@ -57,10 +57,22 @@ def main():
             return
         crop = ImageOps.fit(photo, (size, size), Image.Resampling.LANCZOS)
         with torch.inference_mode():
-            label = classes[model(normalize(crop).unsqueeze(0)).argmax(dim=1).item()]
+            outputs = model(normalize(crop).unsqueeze(0))
+            percentages = torch.softmax(outputs, dim=1).squeeze(0)
 
-    st.subheader(f"Prediction: {label.title()}")
+    top_index = percentages.argmax().item()
+    top_label = classes[top_index]
+    top_pct = percentages[top_index].item() * 100
 
+    st.subheader(f"Prediction: {top_label.title()} ({top_pct:.1f}%)")
+
+    for name, pct in sorted(
+        zip(classes, percentages.tolist()),
+        key=lambda pair: pair[1],
+        reverse=True,
+    ):
+        st.write(f"**{name.title()}**: {pct * 100:.1f}%")
+        st.progress(min(max(pct, 0.0), 1.0))
 
 if __name__ == "__main__":
     main()
