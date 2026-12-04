@@ -1,5 +1,6 @@
 from hashlib import sha256
 from io import BytesIO
+from pathlib import Path
 from urllib.request import urlopen
 
 import streamlit as st
@@ -11,14 +12,19 @@ from torchvision.models import resnet18
 
 
 MODEL_URL = "https://github.com/KanterLabs/rps-classifier/releases/download/v1.0.0/rps_final.pth"
+MODEL_PATH = Path(__file__).with_name("rps_final.pth")
 MODEL_SHA256 = "ad46afff25e075b89d502c9037fb8794c3438f45dccf84d036fa5d080287186c"
 MODEL_BYTES = 44_790_347
 
 
 @st.cache_resource(show_spinner=False)
 def load_model():
-    with urlopen(MODEL_URL, timeout=30) as response:
-        weights = response.read(MODEL_BYTES + 1)
+    try:
+        with MODEL_PATH.open("rb") as source:
+            weights = source.read(MODEL_BYTES + 1)
+    except FileNotFoundError:
+        with urlopen(MODEL_URL, timeout=30) as source:
+            weights = source.read(MODEL_BYTES + 1)
     if len(weights) != MODEL_BYTES or sha256(weights).hexdigest() != MODEL_SHA256:
         raise ValueError("Checkpoint checksum mismatch")
 
