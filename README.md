@@ -9,4 +9,10 @@ python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
-The app downloads the model weights from the GitHub release on the first prediction.
+Local runs download the model weights from the GitHub release on the first
+prediction. Container builds verify and bundle those same weights.
+
+## Hosted app
+
+Coolify builds [the Compose application](compose.yaml) from pushes to `main`.
+The hosted app is available at [rps.shanekanterman.dev](https://rps.shanekanterman.dev/).

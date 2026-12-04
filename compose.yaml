@@ -4,7 +4,7 @@ services:
     ports:
       - '127.0.0.1:${RPS_ORIGIN_PORT:-18765}:8080'
     environment:
-      STREAMLIT_BROWSER_SERVER_ADDRESS: '${RPS_PUBLIC_HOST:-localhost}'
+      STREAMLIT_BROWSER_SERVER_ADDRESS: rps.shanekanterman.dev
     cpus: 1.0
     mem_limit: 2g
     restart: unless-stopped
