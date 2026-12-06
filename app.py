@@ -39,17 +39,18 @@ def winner(player, computer):
 
 
 def about_section():
-    # TODO: replace every [FILL IN] with real numbers from your final results.
     with st.expander("About this model"):
         st.markdown(
-            "**Model:** ResNet-18 pretrained on ImageNet, fine-tuned to classify rock, paper, "
-            "or scissors from a hand photo (about 11.2M parameters).\n\n"
-            "**Trained on:** [FILL IN: number] phone photos of our own hands, labeled by us "
-            "and split by photo session.\n\n"
-            "**Test score:** [FILL IN]% accuracy, macro-F1 [FILL IN] on a held-out test set "
-            "(mean of 3 seeds).\n\n"
-            "**Known weakness:** [FILL IN, e.g. it over-guesses rock and was trained on few "
-            "backgrounds, so busy backgrounds or other people's hands can fool it.]"
+            "**Model:** ResNet-18 pretrained on ImageNet (about 11.2M parameters). The pretrained "
+            "backbone is frozen and only a small 3-class output layer was trained.\n\n"
+            "**Trained on:** 541 phone photos of our own hands (350 train, 86 validation, "
+            "105 test), labeled rock, paper, or scissors by us.\n\n"
+            "**Test score:** 81.9% accuracy and 0.818 macro-F1 for this model on 105 held-out "
+            "photos. Across 3 random seeds the test accuracy was 83.8% ± 1.6%. "
+            "Guessing the most common class scores 37.1%.\n\n"
+            "**Known weakness:** It often mistakes paper and rock for scissors (12 of its 20 test "
+            "mistakes). It was trained on one collection of photos, so new backgrounds, lighting, "
+            "or hands can lower accuracy. Hold your hand close, centered, and fully in frame."
         )
 
 
