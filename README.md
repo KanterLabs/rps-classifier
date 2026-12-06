@@ -1,4 +1,5 @@
 # Rock Paper Scissors
+Colab Notbook https://colab.research.google.com/drive/1g89J-Vgf8I6DYqmMetd_UyFIwSqes3ju?usp=sharing
 
 Upload a hand photo and the model guesses rock, paper, or scissors.
 
