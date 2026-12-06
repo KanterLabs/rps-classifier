@@ -1,3 +1,5 @@
+import random
+from hashlib import sha256
 from io import BytesIO
 
 import streamlit as st
@@ -9,9 +11,14 @@ from torchvision.models import resnet18
 
 from model_artifact import read_weights
 
+MOVES = ("rock", "paper", "scissors")
+# Each key beats its value.
+BEATS = {"rock": "scissors", "paper": "rock", "scissors": "paper"}
+
 
 @st.cache_resource(show_spinner=False)
 def load_model():
+    # Load the checkpoint once; Streamlit reuses it across reruns.
     checkpoint = torch.load(BytesIO(read_weights()), map_location="cpu", weights_only=True)
     classes = tuple(checkpoint["classes"])
     model = resnet18(weights=None)
@@ -24,16 +31,51 @@ def load_model():
     return model.eval(), classes, checkpoint["image_size"], normalize
 
 
+def winner(player, computer):
+    """Return 'player', 'computer', or 'tie'."""
+    if player == computer:
+        return "tie"
+    return "player" if BEATS[player] == computer else "computer"
+
+
+def about_section():
+    # TODO: replace every [FILL IN] with real numbers from your final results.
+    with st.expander("About this model"):
+        st.markdown(
+            "**Model:** ResNet-18 pretrained on ImageNet, fine-tuned to classify rock, paper, "
+            "or scissors from a hand photo (about 11.2M parameters).\n\n"
+            "**Trained on:** [FILL IN: number] phone photos of our own hands, labeled by us "
+            "and split by photo session.\n\n"
+            "**Test score:** [FILL IN]% accuracy, macro-F1 [FILL IN] on a held-out test set "
+            "(mean of 3 seeds).\n\n"
+            "**Known weakness:** [FILL IN, e.g. it over-guesses rock and was trained on few "
+            "backgrounds, so busy backgrounds or other people's hands can fool it.]"
+        )
+
+
 def main():
     st.set_page_config(page_title="Rock Paper Scissors")
     st.title("Rock Paper Scissors")
-    upload = st.file_uploader("Upload a hand photo", type=["jpg", "jpeg", "png", "webp"], max_upload_size=20)
-    if upload is None:
+    st.write("Show your move to the camera or upload a photo. The computer picks a random move.")
+
+    camera_tab, upload_tab = st.tabs(["Take a photo", "Upload a photo"])
+    with camera_tab:
+        camera = st.camera_input("Show rock, paper, or scissors")
+    with upload_tab:
+        upload = st.file_uploader(
+            "Upload a hand photo", type=["jpg", "jpeg", "png", "webp"], max_upload_size=20
+        )
+
+    about_section()
+
+    source = camera or upload
+    if source is None:
         return
 
+    data = source.getvalue()
     try:
-        with Image.open(upload) as source:
-            photo = ImageOps.exif_transpose(source).convert("RGB")
+        with Image.open(BytesIO(data)) as raw:
+            photo = ImageOps.exif_transpose(raw).convert("RGB")
     except (OSError, Image.DecompressionBombError):
         st.error("This image couldn’t be opened. Try another photo.")
         return
@@ -43,7 +85,7 @@ def main():
         try:
             model, classes, size, normalize = load_model()
         except (OSError, ValueError):
-            st.error("Couldn’t load the model. Try uploading again.")
+            st.error("Couldn’t load the model. Try again.")
             return
         crop = ImageOps.fit(photo, (size, size), Image.Resampling.LANCZOS)
         with torch.inference_mode():
@@ -51,18 +93,34 @@ def main():
             percentages = torch.softmax(outputs, dim=1).squeeze(0)
 
     top_index = percentages.argmax().item()
-    top_label = classes[top_index]
+    player_move = classes[top_index].lower()
     top_pct = percentages[top_index].item() * 100
 
-    st.subheader(f"Prediction: {top_label.title()} ({top_pct:.1f}%)")
+    # Pick the computer's move once per photo so reruns don't change it.
+    photo_id = sha256(data).hexdigest()
+    if st.session_state.get("photo_id") != photo_id:
+        st.session_state["photo_id"] = photo_id
+        st.session_state["computer_move"] = random.choice(MOVES)
+    computer_move = st.session_state["computer_move"]
 
-    for name, pct in sorted(
-        zip(classes, percentages.tolist()),
-        key=lambda pair: pair[1],
-        reverse=True,
-    ):
+    st.subheader(f"You played: {player_move.title()} ({top_pct:.1f}% confident)")
+    st.subheader(f"Computer played: {computer_move.title()}")
+
+    result = winner(player_move, computer_move)
+    if result == "tie":
+        st.info("It’s a tie!")
+    elif result == "player":
+        st.success(f"You win! {player_move.title()} beats {computer_move}.")
+    else:
+        st.error(f"Computer wins! {computer_move.title()} beats {player_move}.")
+    if top_pct < 60:
+        st.caption("The model isn’t very sure about this photo. Try a clearer shot of your hand.")
+
+    st.markdown("**Model confidence**")
+    for name, pct in sorted(zip(classes, percentages.tolist()), key=lambda p: p[1], reverse=True):
         st.write(f"**{name.title()}**: {pct * 100:.1f}%")
         st.progress(min(max(pct, 0.0), 1.0))
+
 
 if __name__ == "__main__":
     main()
